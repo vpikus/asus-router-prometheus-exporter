@@ -45,6 +45,8 @@ class WifiAuthMode(StrEnum):
 class WifiCrypto(StrEnum):
     AES = "aes"
     TKIP_AES = "tkip+aes"
+    AES_GCMP = "aes+gcmp"
+    AES_GCMP256 = "aes+gcmp256"
 
 
 class WifiMfp(IntEnum):

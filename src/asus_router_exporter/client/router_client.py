@@ -1005,9 +1005,11 @@ class RouterClient:
     def _map_client_info(self, caps: RouterFeatureCapabilities, client_data, client_db_data) -> ClientInfo:
         op_mode = int(client_data["opMode"])
         ip_method = trim_to_none(client_data["ipMethod"])
-        last_conn_ts = int_or_none(client_db_data["conn_ts"])
+        last_conn_ts = int_or_none(client_db_data.get("conn_ts"))
         interface = ClientInterface.from_code(int(client_data["isWL"])) or ClientInterface.LAN
-        last_conn_interface = ClientInterface.from_code(int(client_db_data["is_wireless"])) or ClientInterface.LAN
+        last_conn_interface = (
+            ClientInterface.from_code(safe_int(client_db_data.get("is_wireless"))) or ClientInterface.LAN
+        )
         client_info = ClientInfo(
             name=client_data["name"],
             nick_name=client_data["nickName"],
@@ -1022,8 +1024,8 @@ class RouterClient:
             ip_method=ClientIpMethod(ip_method) if ip_method else None,
             internet_mode=ClientInternetMode(client_data["internetMode"]),
             internet_state=ClientInternetState(to_bool(client_data["internetState"])),
-            os_type=safe_int(client_db_data["os_type"]),
-            device_type=safe_int(client_db_data["type"]),
+            os_type=safe_int(client_db_data.get("os_type")),
+            device_type=safe_int(client_db_data.get("type")),
             last_conn_ts=last_conn_ts if last_conn_ts is not None and last_conn_ts > 0 else None,
         )
         if caps.is_supported("stainfo"):
@@ -1067,30 +1069,34 @@ class RouterClient:
         return client_info
 
     def _map_client_info_from_db(self, caps: RouterFeatureCapabilities, client_db_data) -> BaseClientInfo:
-        last_conn_ts = int_or_none(client_db_data["conn_ts"])
-        last_conn_interface = ClientInterface.from_code(int(client_db_data["is_wireless"])) or ClientInterface.LAN
+        last_conn_ts = int_or_none(client_db_data.get("conn_ts"))
+        last_conn_interface = (
+            ClientInterface.from_code(safe_int(client_db_data.get("is_wireless"))) or ClientInterface.LAN
+        )
         client_info = BaseClientInfo(
             name=client_db_data["name"],
             nick_name=client_db_data["nickName"],
             mac=client_db_data["mac"],
             vendor=client_db_data["vendor"],
             online=to_bool(client_db_data["online"]),
-            os_type=safe_int(client_db_data["os_type"]),
-            device_type=safe_int(client_db_data["type"]),
+            os_type=safe_int(client_db_data.get("os_type")),
+            device_type=safe_int(client_db_data.get("type")),
             last_conn_ts=last_conn_ts if last_conn_ts is not None and last_conn_ts > 0 else None,
             last_conn_interface=last_conn_interface,
         )
 
         if caps.is_supported("amas"):
-            is_re = to_bool(client_db_data["amesh_isRe"])
-            if is_re:
-                client_info.amesh_info = ClientAmeshInfo(role=ClientAmeshRole.CLIENT)
-            else:
-                client_info.amesh_info = ClientAmeshInfo(role=ClientAmeshRole.REPEATER)
-
-            if caps.is_supported("force_roaming") and caps.is_supported("sta_ap_bind"):
-                client_info.amesh_info.bind_band = safe_int(client_db_data["amesh_bind_band"])
-                client_info.amesh_info.bind_mac = client_db_data["amesh_bind_mac"]
+            is_re_value = client_db_data.get("amesh_isRe")
+            if is_re_value is not None:
+            is_re = bool(safe_int(is_re_value))
+                if is_re:
+                    client_info.amesh_info = ClientAmeshInfo(role=ClientAmeshRole.CLIENT)
+                else:
+                    client_info.amesh_info = ClientAmeshInfo(role=ClientAmeshRole.REPEATER)
+    
+                if caps.is_supported("force_roaming") and caps.is_supported("sta_ap_bind"):
+                    client_info.amesh_info.bind_band = safe_int(client_db_data.get("amesh_bind_band"))
+                client_info.amesh_info.bind_mac = client_db_data.get("amesh_bind_mac")
 
         return client_info
 
